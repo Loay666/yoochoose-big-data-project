@@ -1,15 +1,10 @@
-# Python / notebooks
+# Python
 __pycache__/
 *.py[cod]
 .ipynb_checkpoints/
-*.egg-info/
 .venv/
 venv/
 env/
-
-# Jupyter
-*.log
-jupyter_config.json
 
 # OS / editors
 .DS_Store
@@ -24,21 +19,14 @@ metastore_db/
 derby.log
 .crc
 
-# ---------------------------------------------------------------------------
-# Large datasets are intentionally NOT committed (GitHub rejects files > 100 MB
-# and the raw data is ~1.5 GB). The files are kept in the working copy and can
-# be re-downloaded from the official source. See Data/README.md and
-# processed/README.md for exact paths, checksums and regeneration steps.
-# ---------------------------------------------------------------------------
-Data/yoochoose-clicks.dat/yoochoose-clicks.dat
-Data/yoochoose-buys.dat/yoochoose-buys.dat
+# Raw dataset (~1.5 GB) is downloaded from the documented source, not committed.
+Data/*.dat
+Data/*/*.dat
+*.dat
 
-# Intermediate Parquet files produced by M1 / M2 (18 MB – 476 MB each)
-processed/*.parquet
-processed/*.tmp/
-
-# Local test artefacts (results/ itself is committed)
+# Any regenerable intermediate / local test output.
+*.parquet
+processed/
 results_smoke/
 results_nb_test/
-results_m5/
 yoochoose_results.zip

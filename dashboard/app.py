@@ -1,4 +1,4 @@
-"""Interactive one-page dashboard for the Yoochoose project (M6).
+"""Interactive one-page dashboard for the Yoochoose project.
 
 The dashboard is deliberately read-only: it loads the CSV files produced by
 ``src/pipeline.py`` (or by ``Project_Analysis.ipynb`` in Google Colab) and never
@@ -37,12 +37,7 @@ FILES = [
     "buy_vs_nobuy.csv",
     "purchases_by_month.csv",
     "purchases_by_hour.csv",
-    "purchases_by_weekday.csv",
-    "top_purchased_items.csv",
-    "basket_size_distribution.csv",
     "basket_stats.csv",
-    "purchase_overview.csv",
-    "time_to_buy.csv",
     "click_purchase_correlation.csv",
     "weak_items.csv",
     "model_metrics.csv",
@@ -176,10 +171,6 @@ with st.sidebar:
             )
             if isinstance(picked, tuple) and len(picked) == 2:
                 date_range = (pd.Timestamp(picked[0]), pd.Timestamp(picked[1]))
-
-    session_type = st.radio(
-        "Session type in findings", ["Both", "Buy", "No buy"], horizontal=True
-    )
 
     categories = data.get("category_summary.csv")
     category_choice = "All"
@@ -318,14 +309,21 @@ with findings_col:
 
     comparison = data.get("buy_vs_nobuy.csv")
     if comparison is not None and not comparison.empty:
-        if session_type != "Both":
-            comparison = comparison[comparison["session_type"] == session_type]
         for _, row in comparison.iterrows():
             bullets.append(
                 f"**{row['session_type']}** sessions: {row['avg_clicks']} clicks on average, "
                 f"median {row['median_clicks']} clicks, "
                 f"median duration {row['median_duration_min']} min."
             )
+
+    basket = data.get("basket_stats.csv")
+    if basket is not None and not basket.empty and "mean" in basket.columns:
+        row = basket.iloc[0]
+        bullets.append(
+            f"Basket size: **{float(row['mean']):.2f}** items on average, "
+            f"median {int(row['median'])}, and "
+            f"{float(row['single_item_share']) * 100:.1f}% single-item transactions."
+        )
 
     if categories is not None and not categories.empty:
         best_cat = categories.loc[categories["total_clicks"].idxmax()]
@@ -385,30 +383,6 @@ with model_col:
             )
     else:
         st.info("`model_metrics.csv` is not available.")
-
-# ---------------------------------------------------------------------------
-# Purchases table
-# ---------------------------------------------------------------------------
-st.divider()
-st.subheader("Purchase overview")
-overview = data.get("purchase_overview.csv")
-basket = data.get("basket_stats.csv")
-time_to_buy = data.get("time_to_buy.csv")
-tables = st.columns(3)
-for column, (name, frame) in zip(
-    tables,
-    [
-        ("Overview", overview),
-        ("Basket", basket),
-        ("Time to buy", time_to_buy),
-    ],
-):
-    with column:
-        st.markdown(f"**{name}**")
-        if frame is not None and not frame.empty:
-            st.dataframe(frame.T, width="stretch")
-        else:
-            st.info("Not available.")
 
 st.caption(
     "Prices and quantities are missing (recorded as 0) for many purchase rows, so "

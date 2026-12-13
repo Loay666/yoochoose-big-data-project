@@ -3,13 +3,13 @@ model,LogisticRegression
 features,"total_clicks, unique_items_clicked, unique_categories_clicked, session_duration_sec"
 class_weighting,balanced instance weights
 decision_threshold,0.5
-train_rows,799850
-test_rows,199496
+train_rows,800368
+test_rows,199632
 test_positive_rate,0.0543
 majority_baseline_accuracy,0.9457
 precision_recall_scope,purchase class (label = 1)
-auc_roc,0.7332
-accuracy,0.7967
-precision,0.1367
-recall,0.5164
-f1,0.2161
+auc_roc,0.7382
+accuracy,0.7976
+precision,0.1376
+recall,0.5177
+f1,0.2174

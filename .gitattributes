@@ -6,10 +6,5 @@
 *.dat binary
 *.parquet binary
 
-# Result files exported by the members are archival artefacts: preserve their
-# exact bytes (the original CSVs/Markdown use CRLF on Windows).
-*.csv -text
-m4_outputs/M4_conclusions.md -text
-
-# The canonical results are generated fresh, so normalise them like source code.
+# Generated results are normalised like source code.
 results/*.csv text eol=lf

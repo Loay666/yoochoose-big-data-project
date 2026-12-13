@@ -1,18 +1,9 @@
-# Core pipeline (M1-M5 and src/pipeline.py)
+# Canonical pipeline (PySpark) and notebook
 pyspark>=3.5,<5.0
 pandas>=2.0,<3.0
-numpy>=1.24
 pyarrow>=14.0
-
-# Notebook plotting / EDA
 matplotlib>=3.7
-seaborn>=0.13
 
-# Dashboard (M6)
+# Dashboard
 streamlit>=1.40
 plotly>=5.20
-
-# Running the notebooks and project notebook
-jupyterlab>=4.0
-ipykernel>=6.0
-nbconvert>=7.0

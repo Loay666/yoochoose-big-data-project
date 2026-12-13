@@ -13,7 +13,7 @@ Unique items bought,19949
 Median time to first purchase (min),14.37
 Busiest purchase month,2014-08
 Busiest purchase hour (UTC),18
-Model AUC,0.7332
-Model F1,0.2161
+Model AUC,0.7382
+Model F1,0.2174
 Pearson clicks/purchases,0.8429
 Spearman clicks/purchases,0.7441

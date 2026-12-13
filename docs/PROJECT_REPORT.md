@@ -14,22 +14,19 @@ The project uses the **YOOCHOOSE dataset** released for the **ACM RecSys Challen
 (YOOCHOOSE GmbH; CC BY-NC-ND 4.0). It covers six months of activity (April–September
 2014) of a European online retailer.
 
-* `yoochoose-clicks.dat`: ~33.04 million raw click events, 9,249,729 sessions, 52,739
+* `yoochoose-clicks.dat`: 33,003,876 cleaned click events, 9,249,729 sessions, 52,739
   items. Columns: session ID, timestamp, item ID, category context.
-* `yoochoose-buys.dat`: ~1.18 million raw purchase events, 1,150,607 after cleaning.
+* `yoochoose-buys.dat`: 1,150,607 cleaned purchase events in 509,696 transactions.
   Columns: session ID, timestamp, item ID, price, quantity.
-* A large share of purchase rows has price and quantity recorded as 0 (unknown), so
-  revenue is deliberately not reported.
+* Price and quantity are recorded as 0 (unknown) in 53% of purchase rows, so revenue is
+  deliberately not reported.
 
-Source: <https://recsys.acm.org/recsys15/challenge/>; public mirrors on
+Source: <https://recsys.acm.org/recsys15/challenge/>; public mirror
 [Zenodo](https://doi.org/10.5281/zenodo.7412233) (used by the notebook) and
 [Kaggle](https://www.kaggle.com/datasets/chadgostopp/recsys-challenge-2015). The raw files
 are not committed to Git because of their size; see `Data/README.md`.
 
 ## 3. Architecture
-
-The original member deliverables are preserved in `M1_Data_Preprocessing/` …
-`M5_Analysis_Evaluation/`. On top of them, the project has one canonical implementation:
 
 ```
 Data/*.dat
@@ -40,46 +37,45 @@ results/*.csv  ──►  dashboard/app.py (Streamlit + Plotly, read-only)
        └── Project_Analysis.ipynb (Google Colab: download data, run pipeline, save results)
 ```
 
-* **`src/pipeline.py`** implements the M1–M5 logic once: cleaning, the de-duplicated
-  click/purchase join, Spark SQL aggregations, purchase behaviour, correlation, weak-item
-  detection, the logistic-regression model and CSV export.
-* **`Project_Analysis.ipynb`** is the mandatory Colab notebook. It installs Java/PySpark,
-  downloads the dataset (with upload fallback), imports the pipeline, runs it
-  top-to-bottom and produces the dashboard inputs. It never starts Streamlit.
-* **`dashboard/app.py`** is a single-page dashboard that reads the saved CSVs only. It
-  has no Spark dependency and does not recompute any metric.
+* **`src/pipeline.py`** implements the complete PySpark pipeline: cleaning, the
+  de-duplicated click/purchase join, Spark SQL aggregations, purchase behaviour,
+  correlation, weak-item detection, the logistic-regression model and CSV export.
+* **`Project_Analysis.ipynb`** is the reproducible Colab notebook. It installs
+  Java/PySpark, downloads the dataset (with upload fallback), imports the pipeline, runs
+  it top-to-bottom and produces the dashboard inputs. It never starts Streamlit.
+* **`dashboard/app.py`** is a single-page dashboard that reads the saved CSVs only. It has
+  no Spark dependency and does not recompute any metric.
 
 ## 4. Methodology
 
-1. **Preprocessing (M1).** Explicit schemas, duplicate/null/invalid-value audit,
-   timestamp parsing, removal of invalid rows, and Parquet export. Zero prices/quantities
-   are kept because 0 means “not recorded”.
-2. **Integration and Spark SQL (M2).** Purchases are de-duplicated per
-   `(session_id, item_id)` before a left join with clicks; the joined table adds a
-   `bought` flag. Spark SQL computes category performance and session conversion.
-3. **Clickstream EDA (M3).** Traffic by day and hour, top items, session length and
-   duration distributions, weekday/hour profiles.
-4. **Purchase analysis (M4).** Transactions by month/hour/weekday, top purchased items,
-   basket size, buying vs non-buying sessions, purchase rate by click depth, time-to-buy.
-5. **Evaluation (M5).** Session and clicked-item conversion, Pearson/Spearman correlation
-   between views and purchases, and detection of high-traffic / low-conversion items using
-   a Wilson 95% upper bound against the category baseline.
+1. **Preprocessing.** Explicit schemas, duplicate/null/invalid-value audit, timestamp
+   parsing, removal of invalid rows. Zero prices/quantities are kept because 0 means
+   “not recorded”.
+2. **Integration and Spark SQL.** Purchases are de-duplicated per `(session_id, item_id)`
+   before a left join with clicks; the joined table adds a `bought` flag. Spark SQL
+   computes category performance and an independent session-conversion cross-check.
+3. **Clickstream EDA.** Traffic by day and hour, top items, session length and duration
+   distributions.
+4. **Purchase analysis.** Transactions by month/hour, basket size, buying vs non-buying
+   sessions, purchase rate by click depth, time-to-buy.
+5. **Evaluation.** Session and clicked-item conversion, Pearson/Spearman correlation
+   between views and purchases, and detection of high-traffic / low-conversion items
+   using a Wilson 95% upper bound against the category baseline.
 6. **Machine learning.** A logistic regression predicts session conversion from four
    behavioural features (total clicks, unique items clicked, unique categories clicked,
-   session duration). Training uses balanced class weights because purchases are rare; the
-   data is split 80/20 and the model is evaluated with AUC-ROC, accuracy, precision,
-   recall and F1 for the purchase class, next to the majority-class baseline. Training is
-   capped at one million sessions so the Colab run stays fast.
-7. **Visualisation (M6).** Streamlit + Plotly: KPI cards, five charts, filters (date range,
-   hours, top-N, session type, category), findings and model metrics.
+   session duration). Training uses a deterministic one-million-session sample and balanced
+   class weights because purchases are rare; the data is split 80/20 and the model is
+   evaluated with AUC-ROC, accuracy, precision, recall and F1 for the purchase class, next
+   to the majority-class baseline.
+7. **Visualisation.** Streamlit + Plotly: KPI cards, five charts, filters (date range,
+   hours, top-N, category), findings and model metrics.
 
 ### Spark usage
 
-Spark is used for the data-quality audit and cleaning, the buy/click join, all Spark SQL
-aggregations, session feature construction and the statistical layer
-(`pyspark.ml.stat.Correlation`). The ML model uses `pyspark.ml`
-(`VectorAssembler` + `LogisticRegression`). M3's original notebook used a streamed pandas
-pass for its single-file scan; the canonical pipeline uses Spark end-to-end.
+Spark is used for cleaning and the data-quality audit, the buy/click join, all Spark SQL
+aggregations, session feature construction, the statistical layer
+(`pyspark.ml.stat.Correlation`) and the ML model (`VectorAssembler` +
+`LogisticRegression`). The notebook runs one Spark session for the whole analysis.
 
 ## 5. Results
 
@@ -94,8 +90,8 @@ pass for its single-file scan; the canonical pipeline uses Spark end-to-end.
 * 1,150,607 buy events, 509,696 transactions, 19,949 distinct items purchased.
 * Session conversion: **5.51%**.
 * Basket: mean 2.06 unique items, median 1; 50.9% single-item transactions.
-* Buying sessions: 6.5 clicks on average and 7.9 min median duration, vs 3.4 clicks and
-  2.0 min for non-buying sessions.
+* Buying sessions: 6.5 clicks and 7.9 min median duration, vs 3.4 clicks and 2.0 min for
+  non-buying sessions.
 * Purchase rate grows with engagement: 1.8% (1 click) → 3.1% (2) → 5.7% (3–5) → 12.2%
   (6–10) → 21.7% (11–20) → 28.3% (21+).
 * Median time from first click to first purchase: 14.4 minutes.
@@ -107,7 +103,7 @@ pass for its single-file scan; the canonical pipeline uses Spark end-to-end.
   far from perfectly correlated.
 * Several high-traffic items convert below their category baseline at the Wilson upper
   bound; the candidates are in `results/weak_items.csv`.
-* The logistic-regression baseline reaches **AUC = 0.733** on a held-out 20% split, versus
+* The logistic-regression baseline reaches **AUC = 0.738** on a held-out 20% split, versus
   a majority-class accuracy baseline of 0.946. Balanced class weights give recall 0.52,
   precision 0.14 and F1 0.22; test accuracy (0.80) is below the trivial baseline by design,
   because the model is trained to find buyers rather than to predict “no purchase” for
@@ -119,14 +115,14 @@ Evaluation combines:
 
 * consistency checks between independent implementations (DataFrame vs Spark SQL
   conversion rate),
-* comparison with known dataset totals (33.04M raw clicks, 1.15M cleaned purchases),
+* comparison with known dataset totals,
 * descriptive statistics with percentiles rather than means alone for skewed quantities,
-* a held-out test split for the ML baseline (AUC-ROC 0.733, accuracy, precision, recall,
-  F1, majority baseline),
+* a held-out test split for the ML baseline (AUC-ROC, accuracy, precision, recall, F1,
+  majority baseline).
 
-The pipeline was executed on the full cleaned dataset; the resulting CSVs are committed and
-are exactly what the dashboard displays. The Colab notebook was validated locally on a
-sample; it was not executed inside the actual Colab runtime.
+The pipeline was executed on the full dataset; the resulting CSVs are committed and are
+exactly what the dashboard displays. The Colab notebook was validated locally on a sample;
+it was not executed inside the actual Colab runtime.
 
 ## 7. Conclusion
 
@@ -141,8 +137,8 @@ makes it a useful baseline for a future recommender or a production conversion m
 
 ## 8. Limitations
 
-* Revenue is a lower bound: a large share of purchase rows lack price/quantity, so the
-  project reports counts, rates and basket sizes instead.
+* Revenue is a lower bound: 53% of purchase rows lack price/quantity, so the project
+  reports counts, rates and basket sizes instead.
 * Sessions are anonymous; there is no persistent customer identifier, so cross-session
   behaviour cannot be analysed.
 * The ML model is a simple, sampled baseline on session aggregates; it has no customer

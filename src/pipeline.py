@@ -1,17 +1,13 @@
 """Canonical PySpark pipeline for the Yoochoose clickstream project.
 
-This module consolidates the analysis logic developed by M1-M5 into one reusable
-implementation. It is imported by ``Project_Analysis.ipynb`` (Google Colab) and can
-also be executed from the command line. All dashboard-ready CSV files are written to
-one results directory.
+The module cleans the raw data, integrates clicks and purchases, runs the
+exploratory and project-specific analyses, trains a purchase-prediction model
+and writes the CSV files consumed by the Streamlit dashboard.
 
-Typical usage::
+It is imported by ``Project_Analysis.ipynb`` (Google Colab) and can also be
+executed from the command line::
 
     python -m src.pipeline --results-dir results
-    python -m src.pipeline --raw --results-dir results   # ignore M1 parquet outputs
-
-The pipeline never deletes or rewrites the original member notebooks; it provides the
-single, tested implementation used by the Colab notebook and the dashboard.
 """
 
 from __future__ import annotations
@@ -38,7 +34,6 @@ MODEL_FEATURES = [
     "unique_categories_clicked",
     "session_duration_sec",
 ]
-WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 
 
 # ---------------------------------------------------------------------------
@@ -111,31 +106,19 @@ def clean_buys(df):
     )
 
 
-def load_data(spark, data_dir, processed_dir, use_processed=True):
-    """Load cleaned data from M1's Parquet outputs, or clean the raw files."""
-    data_dir = Path(data_dir)
-    processed_dir = Path(processed_dir)
-    clicks_path = processed_dir / "clicks_clean.parquet"
-    buys_path = processed_dir / "buys_clean.parquet"
-
-    if use_processed and clicks_path.is_file() and buys_path.is_file():
-        clicks = spark.read.parquet(str(clicks_path))
-        buys = spark.read.parquet(str(buys_path))
-        return clicks, buys, "processed Parquet (M1 outputs)"
-
+def load_data(spark, data_dir):
+    """Read and clean the two raw Yoochoose files."""
     clicks_raw, buys_raw = read_raw(spark, data_dir)
-    return clean_clicks(clicks_raw), clean_buys(buys_raw), "raw .dat files"
+    return clean_clicks(clicks_raw), clean_buys(buys_raw)
 
 
 # ---------------------------------------------------------------------------
 # Small output helper
 # ---------------------------------------------------------------------------
-def write_csv(df, results_dir, name, limit=None):
+def write_csv(df, results_dir, name):
     """Collect a (small) Spark DataFrame to pandas and write one CSV file."""
     results_dir = Path(results_dir)
     results_dir.mkdir(parents=True, exist_ok=True)
-    if limit is not None:
-        df = df.limit(limit)
     df.toPandas().to_csv(results_dir / name, index=False)
     print(f"  saved {name}", flush=True)
 
@@ -254,7 +237,7 @@ def click_statistics(clicks, buys, results_dir, flags=None):
 # ---------------------------------------------------------------------------
 # Purchase behaviour
 # ---------------------------------------------------------------------------
-def purchase_statistics(clicks, buys, sessions, results_dir):
+def purchase_statistics(buys, sessions, results_dir):
     """Purchase overview, time patterns, basket composition and conversion depth."""
     buys = buys if buys.is_cached else buys.persist(StorageLevel.DISK_ONLY)
 
@@ -274,28 +257,10 @@ def purchase_statistics(clicks, buys, sessions, results_dir):
         .agg(F.countDistinct("session_id").alias("transactions"))
         .orderBy("month")
     )
-    by_weekday = (
-        buys.groupBy(F.date_format("timestamp", "EEEE").alias("weekday"))
-        .agg(F.countDistinct("session_id").alias("transactions"))
-    ).toPandas()
-    by_weekday["weekday"] = pd.Categorical(by_weekday["weekday"], WEEKDAYS, ordered=True)
-    by_weekday = by_weekday.sort_values("weekday")
-
     by_hour = (
         buys.groupBy(F.hour("timestamp").alias("hour"))
         .agg(F.countDistinct("session_id").alias("transactions"))
         .orderBy("hour")
-    )
-
-    top_purchased = (
-        buys.groupBy("item_id")
-        .agg(
-            F.countDistinct("session_id").alias("transactions"),
-            F.count("*").alias("buy_events"),
-            F.sum("quantity").alias("recorded_quantity"),
-        )
-        .orderBy(F.desc("transactions"), "item_id")
-        .limit(20)
     )
 
     basket = buys.groupBy("session_id").agg(
@@ -307,12 +272,6 @@ def purchase_statistics(clicks, buys, sessions, results_dir):
         F.max("unique_items").alias("max"),
         F.avg((F.col("unique_items") == 1).cast("int")).alias("single_item_share"),
     ).first().asDict()
-    basket_dist = (
-        basket.withColumn("size", F.least("unique_items", F.lit(10)))
-        .groupBy("size")
-        .count()
-        .orderBy("size")
-    )
 
     buy_vs_nobuy = (
         sessions.groupBy("converted")
@@ -386,21 +345,12 @@ def purchase_statistics(clicks, buys, sessions, results_dir):
 
     write_csv(by_month, results_dir, "purchases_by_month.csv")
     write_csv(by_hour, results_dir, "purchases_by_hour.csv")
-    write_csv(top_purchased, results_dir, "top_purchased_items.csv")
-    write_csv(basket_dist, results_dir, "basket_size_distribution.csv")
     write_csv(buy_vs_nobuy, results_dir, "buy_vs_nobuy.csv")
     write_csv(buy_rate_by_clicks, results_dir, "buy_rate_by_clicks.csv")
 
     pd.DataFrame([basket_stats]).to_csv(
         Path(results_dir) / "basket_stats.csv", index=False
     )
-    pd.DataFrame([overview]).to_csv(
-        Path(results_dir) / "purchase_overview.csv", index=False
-    )
-    pd.DataFrame([time_to_buy]).to_csv(
-        Path(results_dir) / "time_to_buy.csv", index=False
-    )
-    by_weekday.to_csv(Path(results_dir) / "purchases_by_weekday.csv", index=False)
     print("  saved purchase outputs", flush=True)
 
     return {
@@ -415,7 +365,7 @@ def purchase_statistics(clicks, buys, sessions, results_dir):
 
 
 # ---------------------------------------------------------------------------
-# M5-style analysis: correlation and high-traffic / low-conversion items
+# Evaluation: correlation and high-traffic / low-conversion items
 # ---------------------------------------------------------------------------
 def click_purchase_correlation(clicks, buys, results_dir):
     """Pearson and Spearman correlation between item views and purchases."""
@@ -442,8 +392,8 @@ def click_purchase_correlation(clicks, buys, results_dir):
 def weak_items(click_flags, results_dir, min_views=100, limit=20):
     """Find high-traffic items whose conversion is below their category baseline.
 
-    Uses the Wilson 95% upper bound (same method as M5) to avoid flagging items
-    simply because they have few views.
+    Uses the Wilson 95% upper bound to avoid flagging items simply because
+    they have few views.
     """
     item_stats = click_flags.groupBy("item_id").agg(
         F.count("*").alias("views"), F.sum("bought").alias("buys")
@@ -503,14 +453,14 @@ def train_conversion_model(sessions, results_dir, sample_limit=1_000_000, seed=4
     """Train and evaluate a logistic-regression session conversion model.
 
     The model predicts whether a session ends with a purchase from four simple
-    behavioural features. A fixed sample keeps the Colab run fast; the evaluation
-    uses a held-out random test split.
+    behavioural features. A deterministic sample (ordered by a hash of the session
+    ID) keeps the Colab run fast and the metrics reproducible; the evaluation uses a
+    held-out random test split.
     """
     data = sessions.select(*MODEL_FEATURES, F.col("converted").alias("label")).dropna()
     total = data.count()
     if sample_limit and total > sample_limit:
-        fraction = min(1.0, sample_limit / total)
-        data = data.sample(fraction=fraction, seed=seed).limit(sample_limit)
+        data = data.orderBy(F.hash("session_id")).limit(sample_limit)
     print(f"  model rows: {data.count():,} (from {total:,} sessions)", flush=True)
 
     assembler = VectorAssembler(inputCols=MODEL_FEATURES, outputCol="features")
@@ -635,7 +585,7 @@ def build_kpis(click_art, purchase_art, metrics, correlation, results_dir):
 # ---------------------------------------------------------------------------
 # Orchestration
 # ---------------------------------------------------------------------------
-def run_analysis(spark, clicks, buys, results_dir, model_sample_limit=1_000_000):
+def run_analysis(clicks, buys, results_dir, model_sample_limit=1_000_000):
     """Run the complete analysis on already-cleaned Spark DataFrames."""
     results_dir = Path(results_dir)
     results_dir.mkdir(parents=True, exist_ok=True)
@@ -644,7 +594,7 @@ def run_analysis(spark, clicks, buys, results_dir, model_sample_limit=1_000_000)
 
     clicks_art = click_statistics(clicks, buys, results_dir)
     purchase_art = purchase_statistics(
-        clicks, buys, clicks_art["sessions"], results_dir
+        buys, clicks_art["sessions"], results_dir
     )
     correlation = click_purchase_correlation(clicks, buys, results_dir)
     weak = weak_items(clicks_art["click_flags"], results_dir)
@@ -669,8 +619,6 @@ def run_analysis(spark, clicks, buys, results_dir, model_sample_limit=1_000_000)
 def run_pipeline(
     data_dir="Data",
     results_dir="results",
-    processed_dir="processed",
-    use_processed=True,
     sample_rows=None,
     model_sample_limit=1_000_000,
     spark=None,
@@ -679,13 +627,13 @@ def run_pipeline(
     """High-level entry point used by the CLI and the Colab notebook."""
     own_spark = spark is None
     spark = spark or get_spark(driver_memory=driver_memory)
-    clicks, buys, source = load_data(spark, data_dir, processed_dir, use_processed)
+    clicks, buys = load_data(spark, data_dir)
     if sample_rows:
         clicks = clicks.limit(sample_rows)
         buys = buys.limit(sample_rows)
-    print(f"Data source: {source}", flush=True)
+    print("Data source: raw .dat files", flush=True)
     artifacts = run_analysis(
-        spark, clicks, buys, results_dir, model_sample_limit=model_sample_limit
+        clicks, buys, results_dir, model_sample_limit=model_sample_limit
     )
     if own_spark:
         spark.stop()
@@ -695,13 +643,7 @@ def run_pipeline(
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data-dir", default="Data")
-    parser.add_argument("--processed-dir", default="processed")
     parser.add_argument("--results-dir", default="results")
-    parser.add_argument(
-        "--raw",
-        action="store_true",
-        help="ignore processed parquet and read the raw .dat files",
-    )
     parser.add_argument(
         "--sample-rows",
         type=int,
@@ -719,8 +661,6 @@ def main():
     run_pipeline(
         data_dir=args.data_dir,
         results_dir=args.results_dir,
-        processed_dir=args.processed_dir,
-        use_processed=not args.raw,
         sample_rows=args.sample_rows,
         model_sample_limit=args.model_sample,
     )
