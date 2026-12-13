@@ -1,0 +1,9 @@
+metric,value
+integrated_click_rows,33003876
+expected_click_rows,33003876
+join_row_preservation,PASS
+sessions,9249729
+sessions_sql_crosscheck,9249729
+conversion_pct_feature_path,5.51
+conversion_pct_spark_sql,5.51
+conversion_crosscheck,PASS

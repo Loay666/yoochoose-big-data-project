@@ -32,10 +32,15 @@ are not committed to Git because of their size; see `Data/README.md`.
 Data/*.dat
    │  src/pipeline.py: clean → integrate → aggregate → evaluate → model
    ▼
-results/*.csv  ──►  dashboard/app.py (Streamlit + Plotly, read-only)
+results/*.csv  ──►  Members/Member_06_Interactive_Dashboard/dashboard/app.py (Streamlit + Plotly, read-only)
        ▲
-       └── Project_Analysis.ipynb (Google Colab: download data, run pipeline, save results)
+       ├── Project_Analysis.ipynb (Google Colab: end-to-end canonical run)
+       └── Members/Member_01..05 notebooks (per-stage academic workspaces)
 ```
+
+The work is organised into six member folders under `Members/`, each with its own
+notebook, README and `outputs/` reports. All notebooks reuse the single shared
+implementation in `src/pipeline.py`; no cleaning or analysis logic is duplicated.
 
 * **`src/pipeline.py`** implements the complete PySpark pipeline: cleaning, the
   de-duplicated click/purchase join, Spark SQL aggregations, purchase behaviour,
@@ -43,7 +48,10 @@ results/*.csv  ──►  dashboard/app.py (Streamlit + Plotly, read-only)
 * **`Project_Analysis.ipynb`** is the reproducible Colab notebook. It installs
   Java/PySpark, downloads the dataset (with upload fallback), imports the pipeline, runs
   it top-to-bottom and produces the dashboard inputs. It never starts Streamlit.
-* **`dashboard/app.py`** is a single-page dashboard that reads the saved CSVs only. It has
+* **`Members/Member_01..05`** notebooks each cover one stage (preprocessing, Spark
+  integration, clickstream EDA, purchase behaviour, evaluation + ML) and write their
+  stage reports to their own `outputs/` folders.
+* **`Members/Member_06_Interactive_Dashboard/dashboard/app.py`** is a single-page dashboard that reads the saved CSVs only. It has
   no Spark dependency and does not recompute any metric.
 
 ## 4. Methodology

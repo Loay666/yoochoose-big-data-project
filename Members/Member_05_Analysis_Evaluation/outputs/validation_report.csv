@@ -1,0 +1,5 @@
+check,value,expected,result
+spark_sql_sessions,9249729.0,9249729,PASS
+spark_sql_conversion_pct,5.51,5.51,PASS
+model_auc,0.7382,>= 0.70,PASS
+canonical_csv_count,13.0,13,PASS

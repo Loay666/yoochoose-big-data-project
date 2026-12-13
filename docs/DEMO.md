@@ -8,7 +8,7 @@ Google Slides.
 
 ```bash
 pip install -r requirements.txt
-streamlit run dashboard/app.py
+streamlit run Members/Member_06_Interactive_Dashboard/dashboard/app.py
 ```
 
 Open <http://localhost:8501>. The committed `results/` already contains the real outputs,

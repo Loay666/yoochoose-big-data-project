@@ -13,6 +13,9 @@ executed from the command line::
 from __future__ import annotations
 
 import argparse
+import os
+import urllib.request
+import zipfile
 from pathlib import Path
 
 import pandas as pd
@@ -113,6 +116,81 @@ def load_data(spark, data_dir):
 
 
 # ---------------------------------------------------------------------------
+# Dataset acquisition (shared by the master and member notebooks)
+# ---------------------------------------------------------------------------
+def acquire_dataset(data_dir="Data"):
+    """Locate, download and extract the raw YOOCHOOSE files.
+
+    In Google Colab the files are downloaded from the public Zenodo mirror
+    (with a manual-upload fallback). Locally the files must already exist under
+    ``data_dir``; any ``*.zip`` archives found there are extracted first.
+    ``USE_LOCAL_DATA=1`` forces the local path even inside Colab.
+    Returns ``(clicks_path, buys_path)``.
+    """
+    import sys
+
+    data_dir = Path(data_dir)
+    data_dir.mkdir(exist_ok=True)
+    in_colab = "google.colab" in sys.modules
+    use_local = os.environ.get("USE_LOCAL_DATA", "0") == "1"
+
+    zenodo = "https://zenodo.org/records/7412233/files"
+    downloads = {
+        "yoochoose-clicks.dat": f"{zenodo}/yoochoose-clicks.dat.zip?download=1",
+        "yoochoose-buys.dat": f"{zenodo}/yoochoose-buys.dat.zip?download=1",
+    }
+
+    def find(name):
+        for candidate in (data_dir / name / name, data_dir / name):
+            if candidate.is_file():
+                return candidate
+        matches = list(data_dir.rglob(name))
+        return matches[0] if matches else None
+
+    def extract_zips():
+        for archive in data_dir.glob("*.zip"):
+            print("Extracting", archive.name, flush=True)
+            with zipfile.ZipFile(archive) as bundle:
+                bundle.extractall(data_dir / archive.stem)
+            archive.unlink()
+
+    clicks_path = find("yoochoose-clicks.dat")
+    buys_path = find("yoochoose-buys.dat")
+
+    if use_local or not in_colab:
+        extract_zips()
+    elif clicks_path is None or buys_path is None:
+        try:
+            for name, url in downloads.items():
+                if find(name) is None:
+                    print(f"Downloading {name} ...", flush=True)
+                    urllib.request.urlretrieve(url, data_dir / f"{name}.zip")
+            extract_zips()
+        except Exception as error:
+            print("Automatic download failed:", error)
+            if "google.colab" not in sys.modules:
+                raise
+            from google.colab import files
+
+            print("Upload yoochoose-clicks.dat and yoochoose-buys.dat manually.")
+            uploaded = files.upload()
+            for name, payload in uploaded.items():
+                (data_dir / name).write_bytes(payload)
+            extract_zips()
+
+    clicks_path = find("yoochoose-clicks.dat")
+    buys_path = find("yoochoose-buys.dat")
+    if clicks_path is None or buys_path is None:
+        raise FileNotFoundError(
+            "Dataset not found. Place yoochoose-clicks.dat and yoochoose-buys.dat "
+            f"under {data_dir} (see Data/README.md) and re-run."
+        )
+    print("Clicks:", clicks_path, f"({clicks_path.stat().st_size / 2**20:.0f} MB)")
+    print("Buys:  ", buys_path, f"({buys_path.stat().st_size / 2**20:.0f} MB)")
+    return clicks_path, buys_path
+
+
+# ---------------------------------------------------------------------------
 # Small output helper
 # ---------------------------------------------------------------------------
 def write_csv(df, results_dir, name):
@@ -145,6 +223,31 @@ def build_click_flags(clicks, buys):
     )
 
 
+def build_sessions(click_flags):
+    """Aggregate the flagged clickstream to one row per session.
+
+    Returns a persisted DataFrame with the four behavioural features used by
+    the purchase analysis and the conversion model.
+    """
+    return (
+        click_flags.groupBy("session_id")
+        .agg(
+            F.count("*").alias("total_clicks"),
+            F.countDistinct("item_id").alias("unique_items_clicked"),
+            F.countDistinct("category").alias("unique_categories_clicked"),
+            F.min("timestamp").alias("session_start_ts"),
+            F.max("timestamp").alias("session_end_ts"),
+            F.max("bought").alias("converted"),
+        )
+        .withColumn(
+            "session_duration_sec",
+            F.unix_timestamp("session_end_ts") - F.unix_timestamp("session_start_ts"),
+        )
+        .withColumn("converted", F.col("converted").cast("int"))
+        .persist(StorageLevel.DISK_ONLY)
+    )
+
+
 def click_statistics(clicks, buys, results_dir, flags=None):
     """Compute traffic, session, conversion, category and item statistics.
 
@@ -167,23 +270,7 @@ def click_statistics(clicks, buys, results_dir, flags=None):
             flags if flags is not None else build_click_flags(clicks, buys)
         ).persist(StorageLevel.DISK_ONLY)
 
-    sessions = (
-        click_flags.groupBy("session_id")
-        .agg(
-            F.count("*").alias("total_clicks"),
-            F.countDistinct("item_id").alias("unique_items_clicked"),
-            F.countDistinct("category").alias("unique_categories_clicked"),
-            F.min("timestamp").alias("session_start_ts"),
-            F.max("timestamp").alias("session_end_ts"),
-            F.max("bought").alias("converted"),
-        )
-        .withColumn(
-            "session_duration_sec",
-            F.unix_timestamp("session_end_ts") - F.unix_timestamp("session_start_ts"),
-        )
-        .withColumn("converted", F.col("converted").cast("int"))
-        .persist(StorageLevel.DISK_ONLY)
-    )
+    sessions = build_sessions(click_flags)
 
     stats = sessions.agg(
         F.count("*").alias("sessions"),

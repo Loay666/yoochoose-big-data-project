@@ -1,0 +1,5 @@
+dataset,rows,distinct_rows,duplicates,null_session_id,null_timestamp,null_item_id,null_category,null_price,null_quantity,stage
+clicks_raw,33003944,33003876,68,0,0,0,0.0,,,raw
+buys_raw,1150753,1150607,146,0,0,0,,0.0,0.0,raw
+clicks_clean,33003876,,,,,,,,,clean
+buys_clean,1150607,,,,,,,,,clean

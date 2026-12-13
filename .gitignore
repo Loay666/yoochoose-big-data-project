@@ -29,5 +29,6 @@ Data/*/*.dat
 processed/
 results_smoke/
 results_nb_test/
+outputs_smoke/
 yoochoose_results.zip
 yoochoose-submission.zip

@@ -55,18 +55,39 @@ instructions are in [`Data/README.md`](Data/README.md).
 
 ```
 yoochoose-big-data-project/
-├── Project_Analysis.ipynb      # end-to-end Google Colab notebook
+├── Project_Analysis.ipynb      # end-to-end Google Colab notebook (canonical path)
 ├── README.md
 ├── requirements.txt
-├── src/pipeline.py             # PySpark cleaning, EDA, analysis, ML, CSV export
-├── dashboard/app.py            # Streamlit + Plotly dashboard (read-only)
-├── results/                    # generated CSV results used by the dashboard
+├── src/pipeline.py             # shared PySpark cleaning, EDA, analysis, ML, CSV export
+├── results/                    # canonical shared CSV results used by the dashboard
+├── Members/                    # six member workspaces (notebook + README + outputs)
+│   ├── Member_01_Data_Understanding_Preprocessing/
+│   ├── Member_02_Spark_Processing_Integration/
+│   ├── Member_03_Clickstream_EDA/
+│   ├── Member_04_Purchase_Customer_Behavior/
+│   ├── Member_05_Analysis_Evaluation/
+│   └── Member_06_Interactive_Dashboard/   # Streamlit + Plotly dashboard
 ├── Data/README.md              # dataset source, licence, schema, checksums
 └── docs/
     ├── PROJECT_REPORT.md       # concise project report
     ├── DEMO.md                 # demo walkthrough and presentation outline
     └── COMPLIANCE.md           # requirement-to-file checklist
 ```
+
+### Member responsibilities
+
+| # | Folder | Responsibility |
+|---|---|---|
+| 1 | `Members/Member_01_Data_Understanding_Preprocessing/` | Dataset inspection, quality audit, cleaning |
+| 2 | `Members/Member_02_Spark_Processing_Integration/` | PySpark integration: click–purchase join, `bought` flag, Spark SQL |
+| 3 | `Members/Member_03_Clickstream_EDA/` | Traffic, session and category EDA |
+| 4 | `Members/Member_04_Purchase_Customer_Behavior/` | Purchases, baskets, buying vs non-buying sessions |
+| 5 | `Members/Member_05_Analysis_Evaluation/` | Conversion, correlation, weak items, ML model, KPIs |
+| 6 | `Members/Member_06_Interactive_Dashboard/` | Streamlit + Plotly dashboard over `results/` |
+
+Each member folder contains its own notebook, a README with run instructions, and
+an `outputs/` folder with that member's report files. All notebooks reuse the
+shared `src/pipeline.py` — cleaning and analysis logic is never duplicated.
 
 ---
 
@@ -133,7 +154,7 @@ To run the notebook locally instead, set `SKIP_INSTALL=1` and `USE_LOCAL_DATA=1`
 ### 5.3 Dashboard
 
 ```bash
-streamlit run dashboard/app.py
+streamlit run Members/Member_06_Interactive_Dashboard/dashboard/app.py
 ```
 
 Open <http://localhost:8501>. The dashboard reads `results/*.csv` only and never re-runs
@@ -142,13 +163,22 @@ Spark. To point it at another folder:
 ```bash
 # Windows PowerShell
 $env:YOOCHOOSE_RESULTS_DIR = "C:\path\to\results"
-streamlit run dashboard/app.py
+streamlit run Members/Member_06_Interactive_Dashboard/dashboard/app.py
 
 # Linux/macOS
-YOOCHOOSE_RESULTS_DIR=/path/to/results streamlit run dashboard/app.py
+YOOCHOOSE_RESULTS_DIR=/path/to/results streamlit run Members/Member_06_Interactive_Dashboard/dashboard/app.py
 ```
 
 If the folder is missing, the dashboard shows the pipeline command instead of failing.
+
+### 5.4 Member notebooks
+
+Each member notebook is self-contained: it installs Java/PySpark in Colab, locates or
+clones the repository, downloads the dataset (or uses local files), runs only its
+assigned stage via `src/pipeline.py`, and writes its reports to its own `outputs/`
+folder. Open any `Members/Member_0X_*/Member_0X_*.ipynb` in Colab and **Run all**;
+see each member's README for details. `Project_Analysis.ipynb` remains the canonical
+end-to-end notebook that produces all 13 `results/*.csv` in one run.
 
 ---
 
@@ -162,7 +192,7 @@ Project_Analysis.ipynb (Colab or local)
 
 Local machine
    ├─ unzip the results into the repository root
-   └─ streamlit run dashboard/app.py
+   └─ streamlit run Members/Member_06_Interactive_Dashboard/dashboard/app.py
 ```
 
 `results/` is already committed, so the dashboard also works immediately after cloning

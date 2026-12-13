@@ -1,10 +1,10 @@
 """Interactive one-page dashboard for the Yoochoose project.
 
 The dashboard is deliberately read-only: it loads the CSV files produced by
-``src/pipeline.py`` (or by ``Project_Analysis.ipynb`` in Google Colab) and never
-re-runs Spark. Run it from the repository root with::
+``src/pipeline.py`` (or by ``Project_Analysis.ipynb`` / the member notebooks in
+Google Colab) and never re-runs Spark. Run it from the repository root with::
 
-    streamlit run dashboard/app.py
+    streamlit run Members/Member_06_Interactive_Dashboard/dashboard/app.py
 
 Set ``YOOCHOOSE_RESULTS_DIR`` to point at another results folder.
 """
@@ -18,7 +18,7 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
+REPO_ROOT = Path(__file__).resolve().parents[3]
 RESULTS_DIR = Path(os.environ.get("YOOCHOOSE_RESULTS_DIR", REPO_ROOT / "results"))
 
 st.set_page_config(
