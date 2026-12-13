@@ -1,0 +1,7 @@
+# Keep text files consistent across Windows/Linux/macOS checkouts.
+* text=auto eol=lf
+
+# Binary artefacts must never be converted.
+*.png binary
+*.dat binary
+*.parquet binary
