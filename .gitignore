@@ -1,0 +1,38 @@
+# Python / notebooks
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+*.egg-info/
+.venv/
+venv/
+env/
+
+# Jupyter
+*.log
+jupyter_config.json
+
+# OS / editors
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# Spark local state
+spark-warehouse/
+metastore_db/
+derby.log
+.crc
+
+# ---------------------------------------------------------------------------
+# Large datasets are intentionally NOT committed (GitHub rejects files > 100 MB
+# and the raw data is ~1.5 GB). The files are kept in the working copy and can
+# be re-downloaded from the official source. See Data/README.md and
+# processed/README.md for exact paths, checksums and regeneration steps.
+# ---------------------------------------------------------------------------
+Data/yoochoose-clicks.dat/yoochoose-clicks.dat
+Data/yoochoose-buys.dat/yoochoose-buys.dat
+
+# Intermediate Parquet files produced by M1 / M2 (18 MB – 476 MB each)
+processed/*.parquet
+processed/*.tmp/

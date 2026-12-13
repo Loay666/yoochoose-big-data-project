@@ -1,0 +1,16 @@
+# Core pipeline
+pyspark>=3.5,<5.0
+pandas>=2.0
+numpy>=1.24
+
+# Notebook plotting / EDA
+matplotlib>=3.7
+seaborn>=0.13
+
+# Parquet <-> pandas conversion (M4 uses DataFrame.toPandas)
+pyarrow>=14.0
+
+# Running the notebooks
+jupyterlab>=4.0
+ipykernel>=6.0
+nbconvert>=7.0
