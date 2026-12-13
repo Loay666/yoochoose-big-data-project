@@ -1,0 +1,19 @@
+metric,value
+Total clicks,33003876
+Unique sessions,9249729
+Unique items,52739
+Average clicks per session,3.57
+Median clicks per session,2.0
+Median session duration (min),2.13
+Session conversion rate (%),5.51
+Clicked-item conversion rate (%),5.48
+Buy events,1150607
+Transactions,509696
+Unique items bought,19949
+Median time to first purchase (min),14.37
+Busiest purchase month,2014-08
+Busiest purchase hour (UTC),18
+Model AUC,0.7332
+Model F1,0.2161
+Pearson clicks/purchases,0.8429
+Spearman clicks/purchases,0.7441

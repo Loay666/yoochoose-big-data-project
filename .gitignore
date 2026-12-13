@@ -36,3 +36,9 @@ Data/yoochoose-buys.dat/yoochoose-buys.dat
 # Intermediate Parquet files produced by M1 / M2 (18 MB – 476 MB each)
 processed/*.parquet
 processed/*.tmp/
+
+# Local test artefacts (results/ itself is committed)
+results_smoke/
+results_nb_test/
+results_m5/
+yoochoose_results.zip
