@@ -1,7 +1,12 @@
-# Keep text files consistent across Windows/Linux/macOS checkouts.
+# Keep source files consistent across Windows/Linux/macOS checkouts.
 * text=auto eol=lf
 
 # Binary artefacts must never be converted.
 *.png binary
 *.dat binary
 *.parquet binary
+
+# Result files exported by the members are archival artefacts: preserve their
+# exact bytes (the original CSVs/Markdown use CRLF on Windows).
+*.csv -text
+m4_outputs/M4_conclusions.md -text
