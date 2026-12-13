@@ -171,14 +171,33 @@ YOOCHOOSE_RESULTS_DIR=/path/to/results streamlit run Members/Member_06_Interacti
 
 If the folder is missing, the dashboard shows the pipeline command instead of failing.
 
-### 5.4 Member notebooks
+### 5.4 Member notebooks in Google Colab
 
-Each member notebook is self-contained: it installs Java/PySpark in Colab, locates or
-clones the repository, downloads the dataset (or uses local files), runs only its
-assigned stage via `src/pipeline.py`, and writes its reports to its own `outputs/`
-folder. Open any `Members/Member_0X_*/Member_0X_*.ipynb` in Colab and **Run all**;
-see each member's README for details. `Project_Analysis.ipynb` remains the canonical
-end-to-end notebook that produces all 13 `results/*.csv` in one run.
+Every workspace has its own notebook that runs end-to-end on a fresh Colab
+runtime — no local Python, Spark or dataset setup required. Click a link, then
+**Runtime → Run all**:
+
+| Member | Notebook | Colab |
+|---|---|---|
+| 1 — Data Understanding & Preprocessing | `Members/Member_01_Data_Understanding_Preprocessing/Member_01_Data_Understanding_Preprocessing.ipynb` | [Open in Colab](https://colab.research.google.com/github/Loay666/yoochoose-big-data-project/blob/main/Members/Member_01_Data_Understanding_Preprocessing/Member_01_Data_Understanding_Preprocessing.ipynb) |
+| 2 — Spark Processing & Integration | `Members/Member_02_Spark_Processing_Integration/Member_02_Spark_Processing_Integration.ipynb` | [Open in Colab](https://colab.research.google.com/github/Loay666/yoochoose-big-data-project/blob/main/Members/Member_02_Spark_Processing_Integration/Member_02_Spark_Processing_Integration.ipynb) |
+| 3 — Clickstream EDA | `Members/Member_03_Clickstream_EDA/Member_03_Clickstream_EDA.ipynb` | [Open in Colab](https://colab.research.google.com/github/Loay666/yoochoose-big-data-project/blob/main/Members/Member_03_Clickstream_EDA/Member_03_Clickstream_EDA.ipynb) |
+| 4 — Purchase & Customer Behavior | `Members/Member_04_Purchase_Customer_Behavior/Member_04_Purchase_Customer_Behavior.ipynb` | [Open in Colab](https://colab.research.google.com/github/Loay666/yoochoose-big-data-project/blob/main/Members/Member_04_Purchase_Customer_Behavior/Member_04_Purchase_Customer_Behavior.ipynb) |
+| 5 — Analysis & Evaluation | `Members/Member_05_Analysis_Evaluation/Member_05_Analysis_Evaluation.ipynb` | [Open in Colab](https://colab.research.google.com/github/Loay666/yoochoose-big-data-project/blob/main/Members/Member_05_Analysis_Evaluation/Member_05_Analysis_Evaluation.ipynb) |
+| 6 — Interactive Dashboard | `Members/Member_06_Interactive_Dashboard/Member_06_Interactive_Dashboard.ipynb` | [Open in Colab](https://colab.research.google.com/github/Loay666/yoochoose-big-data-project/blob/main/Members/Member_06_Interactive_Dashboard/Member_06_Interactive_Dashboard.ipynb) |
+| — Master notebook (all stages) | `Project_Analysis.ipynb` | [Open in Colab](https://colab.research.google.com/github/Loay666/yoochoose-big-data-project/blob/main/Project_Analysis.ipynb) |
+
+> ⚠️ **The dataset is ~1.5 GB.** Member notebooks 1–5 download it automatically
+> from the public Zenodo mirror on first run — this can take a while depending on
+> your connection. Member 6 (dashboard) needs **no dataset** and starts in
+> seconds. Downloads are verified against published checksums and skipped if the
+> files already exist.
+>
+> **No GPU is required** — Spark runs on CPU. If a run is interrupted, use
+> **Runtime → Run all** again; already-downloaded data is reused. For a quick
+> smoke test set `SAMPLE_ROWS=200000` in the environment before running.
+>
+> A beginner-friendly walkthrough is in [`docs/COLAB_GUIDE.md`](docs/COLAB_GUIDE.md).
 
 ---
 
@@ -311,6 +330,7 @@ non-Colab form, and the download URL was verified independently.
 
 * [`docs/PROJECT_REPORT.md`](docs/PROJECT_REPORT.md) — concise project report.
 * [`docs/DEMO.md`](docs/DEMO.md) — demo walkthrough and presentation outline.
+* [`docs/COLAB_GUIDE.md`](docs/COLAB_GUIDE.md) — beginner guide to running everything in Google Colab.
 * [`docs/COMPLIANCE.md`](docs/COMPLIANCE.md) — requirement-to-file compliance checklist.
 * [`Data/README.md`](Data/README.md) — dataset source, attribution, schema and checksums.
 

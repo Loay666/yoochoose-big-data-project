@@ -9,6 +9,7 @@ A single-page Streamlit + Plotly dashboard that visualises the canonical
 
 | Path | Purpose |
 |---|---|
+| `Member_06_Interactive_Dashboard.ipynb` | Colab launcher: installs Streamlit, clones the repo, starts the dashboard and shows the proxy link |
 | `dashboard/app.py` | The Streamlit application |
 | `screenshots/` | Optional dashboard screenshots for the presentation |
 
@@ -26,6 +27,11 @@ A single-page Streamlit + Plotly dashboard that visualises the canonical
   `YOOCHOOSE_RESULTS_DIR`). Depends on: Members 3–5 outputs.
 
 ## Run
+
+**Colab:** open `Member_06_Interactive_Dashboard.ipynb` → Runtime → Run all.
+No dataset download needed; the notebook prints a dashboard link.
+
+**Local:**
 
 ```bash
 pip install -r requirements.txt

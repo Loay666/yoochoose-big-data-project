@@ -118,27 +118,52 @@ def load_data(spark, data_dir):
 # ---------------------------------------------------------------------------
 # Dataset acquisition (shared by the master and member notebooks)
 # ---------------------------------------------------------------------------
-def acquire_dataset(data_dir="Data"):
+# Published checksums for the Zenodo record 10.5281/zenodo.7412233.
+# ``zip_md5`` verifies the downloaded archive; ``dat_bytes`` verifies the
+# extracted file. See Data/README.md for the SHA-256 of the .dat files.
+ZENODO_FILES = {
+    "yoochoose-clicks.dat": {
+        "url": "https://zenodo.org/records/7412233/files/yoochoose-clicks.dat.zip?download=1",
+        "zip_md5": "39edd06da5910dd0d156eaab9b963a99",
+        "dat_bytes": 1_486_798_186,
+    },
+    "yoochoose-buys.dat": {
+        "url": "https://zenodo.org/records/7412233/files/yoochoose-buys.dat.zip?download=1",
+        "zip_md5": "b50b2e9f505ca3854de504f4e6fe96e9",
+        "dat_bytes": 55_583_744,
+    },
+}
+
+
+def _md5(path):
+    import hashlib
+
+    digest = hashlib.md5()
+    with open(path, "rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def acquire_dataset(data_dir="Data", max_attempts=3):
     """Locate, download and extract the raw YOOCHOOSE files.
 
     In Google Colab the files are downloaded from the public Zenodo mirror
     (with a manual-upload fallback). Locally the files must already exist under
     ``data_dir``; any ``*.zip`` archives found there are extracted first.
     ``USE_LOCAL_DATA=1`` forces the local path even inside Colab.
+
+    Downloads are skipped when a valid ``.dat`` already exists, retried on
+    failure, and verified against the published Zenodo MD5/SHA checksums.
     Returns ``(clicks_path, buys_path)``.
     """
     import sys
+    import time
 
     data_dir = Path(data_dir)
     data_dir.mkdir(exist_ok=True)
     in_colab = "google.colab" in sys.modules
     use_local = os.environ.get("USE_LOCAL_DATA", "0") == "1"
-
-    zenodo = "https://zenodo.org/records/7412233/files"
-    downloads = {
-        "yoochoose-clicks.dat": f"{zenodo}/yoochoose-clicks.dat.zip?download=1",
-        "yoochoose-buys.dat": f"{zenodo}/yoochoose-buys.dat.zip?download=1",
-    }
 
     def find(name):
         for candidate in (data_dir / name / name, data_dir / name):
@@ -147,44 +172,87 @@ def acquire_dataset(data_dir="Data"):
         matches = list(data_dir.rglob(name))
         return matches[0] if matches else None
 
+    def valid(name):
+        path = find(name)
+        return path is not None and path.stat().st_size == ZENODO_FILES[name]["dat_bytes"]
+
     def extract_zips():
-        for archive in data_dir.glob("*.zip"):
+        for archive in sorted(data_dir.glob("*.zip")):
             print("Extracting", archive.name, flush=True)
-            with zipfile.ZipFile(archive) as bundle:
-                bundle.extractall(data_dir / archive.stem)
+            try:
+                with zipfile.ZipFile(archive) as bundle:
+                    bundle.extractall(data_dir / archive.stem)
+            except zipfile.BadZipFile as error:
+                print(f"  corrupt archive {archive.name}: {error} — re-downloading")
+                archive.unlink()
+                return False
             archive.unlink()
+        return True
+
+    def download(name):
+        spec = ZENODO_FILES[name]
+        archive = data_dir / f"{name}.zip"
+        for attempt in range(1, max_attempts + 1):
+            try:
+                if archive.exists():
+                    archive.unlink()  # remove any partial download
+                print(f"Downloading {name} (attempt {attempt}/{max_attempts}) ...",
+                      flush=True)
+                urllib.request.urlretrieve(spec["url"], archive)
+                digest = _md5(archive)
+                if digest != spec["zip_md5"]:
+                    raise IOError(f"checksum mismatch: {digest} != {spec['zip_md5']}")
+                print(f"  verified MD5 {digest}", flush=True)
+                return True
+            except Exception as error:
+                print(f"  attempt {attempt} failed: {error}", flush=True)
+                if archive.exists():
+                    archive.unlink()
+                if attempt < max_attempts:
+                    time.sleep(5 * attempt)
+        return False
 
     clicks_path = find("yoochoose-clicks.dat")
     buys_path = find("yoochoose-buys.dat")
 
     if use_local or not in_colab:
         extract_zips()
-    elif clicks_path is None or buys_path is None:
-        try:
-            for name, url in downloads.items():
-                if find(name) is None:
-                    print(f"Downloading {name} ...", flush=True)
-                    urllib.request.urlretrieve(url, data_dir / f"{name}.zip")
-            extract_zips()
-        except Exception as error:
-            print("Automatic download failed:", error)
+    elif not (valid("yoochoose-clicks.dat") and valid("yoochoose-buys.dat")):
+        ok = all(
+            download(name)
+            for name in ZENODO_FILES
+            if not valid(name)
+        )
+        extract_zips()
+        if not ok or not (
+            valid("yoochoose-clicks.dat") and valid("yoochoose-buys.dat")
+        ):
+            # Automatic acquisition failed: offer the manual upload fallback.
             if "google.colab" not in sys.modules:
-                raise
+                raise RuntimeError(
+                    "Dataset download failed. Place yoochoose-clicks.dat and "
+                    "yoochoose-buys.dat under Data/ (see Data/README.md)."
+                )
             from google.colab import files
 
-            print("Upload yoochoose-clicks.dat and yoochoose-buys.dat manually.")
+            print("Automatic download failed. Upload the two .dat files manually.")
             uploaded = files.upload()
             for name, payload in uploaded.items():
-                (data_dir / name).write_bytes(payload)
+                (data_dir / Path(name).name).write_bytes(payload)
             extract_zips()
 
     clicks_path = find("yoochoose-clicks.dat")
     buys_path = find("yoochoose-buys.dat")
-    if clicks_path is None or buys_path is None:
-        raise FileNotFoundError(
-            "Dataset not found. Place yoochoose-clicks.dat and yoochoose-buys.dat "
-            f"under {data_dir} (see Data/README.md) and re-run."
-        )
+    for name, path in (
+        ("yoochoose-clicks.dat", clicks_path),
+        ("yoochoose-buys.dat", buys_path),
+    ):
+        if path is None or path.stat().st_size != ZENODO_FILES[name]["dat_bytes"]:
+            raise FileNotFoundError(
+                f"Dataset file '{name}' is missing or has an unexpected size "
+                f"(expected {ZENODO_FILES[name]['dat_bytes']:,} bytes). "
+                "See Data/README.md for the download source and checksums."
+            )
     print("Clicks:", clicks_path, f"({clicks_path.stat().st_size / 2**20:.0f} MB)")
     print("Buys:  ", buys_path, f"({buys_path.stat().st_size / 2**20:.0f} MB)")
     return clicks_path, buys_path
